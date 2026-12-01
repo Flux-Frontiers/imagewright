@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Flux-Frontiers/imagewright/main/assets/imagewright_banner.png" alt="imagewright" width="720"/>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Flux-Frontiers/imagewright/main/assets/imagewright_banner.png">
+    <img src="https://raw.githubusercontent.com/Flux-Frontiers/imagewright/main/assets/imagewright_banner_paper.png" alt="imagewright" width="720"/>
+  </picture>
 </p>
 
 # imagewright
