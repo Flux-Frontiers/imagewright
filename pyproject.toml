@@ -36,8 +36,8 @@ packages = [{ include = "imagewright", from = "src" }]
 # ---------------------------------------------------------------------------
 [project]
 name = "imagewright"
-version = "0.2.0"
-description = "Image generation over one HTTP contract: a client, local FLUX and SDXL servers, and an MCP tool"
+version = "0.3.0"
+description = "Image generation over one HTTP contract: a client, local FLUX, SDXL and Qwen servers, and an MCP tool"
 readme = "README.md"
 license = "Elastic-2.0"
 authors = [

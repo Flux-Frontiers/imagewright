@@ -10,7 +10,7 @@
 [![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![License: Elastic-2.0](https://img.shields.io/badge/License-Elastic%202.0-blue.svg)](https://www.elastic.co/licensing/elastic-license)
 [![PyPI](https://img.shields.io/pypi/v/imagewright.svg)](https://pypi.org/project/imagewright/)
-[![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)](https://github.com/Flux-Frontiers/imagewright/releases)
+[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](https://github.com/Flux-Frontiers/imagewright/releases)
 [![CI](https://github.com/Flux-Frontiers/imagewright/actions/workflows/ci.yml/badge.svg)](https://github.com/Flux-Frontiers/imagewright/actions/workflows/ci.yml)
 [![Docs](https://github.com/Flux-Frontiers/imagewright/actions/workflows/docs.yml/badge.svg)](https://flux-frontiers.github.io/imagewright/)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.24450350-blue.svg)](https://doi.org/10.5281/zenodo.24450350)
@@ -47,6 +47,14 @@ On a Mac with Apple Silicon, run FLUX. Anywhere else, run SDXL.
 The model licenses are under [License](#license).
 
 ## What's new
+
+**0.3.0** (2026-12-29)
+
+- **A Qwen server.** `imagewright serve --backend qwen` runs Qwen-Image 2.1
+  through stable-diffusion.cpp on port 8093. It can render legible text in a
+  picture. The weights are for research or evaluation only, so no client picks
+  this server unless you name it. See
+  [Set up the Qwen server](https://flux-frontiers.github.io/imagewright/servers/#set-up-the-qwen-server).
 
 **0.2.0** (2026-11-23)
 
@@ -312,13 +320,13 @@ Built with Qwen.
 
 If you use imagewright in your research or project, please cite it:
 
-> Suchanek, E. G. (2026). *imagewright: Image Generation Over One HTTP Contract* (Version 0.2.0) [Software]. Flux-Frontiers. https://doi.org/10.5281/zenodo.24450350
+> Suchanek, E. G. (2026). *imagewright: Image Generation Over One HTTP Contract* (Version 0.3.0) [Software]. Flux-Frontiers. https://doi.org/10.5281/zenodo.24450350
 
 ```bibtex
 @software{suchanek_imagewright,
   author    = {Suchanek, Eric G.},
   title     = {{imagewright}: Image Generation Over One HTTP Contract},
-  version   = {0.2.0},
+  version   = {0.3.0},
   year      = {2026},
   publisher = {Flux-Frontiers},
   doi       = {10.5281/zenodo.24450350},

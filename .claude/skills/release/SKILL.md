@@ -238,11 +238,19 @@ discovery finds the server on 8090 instead.
 
     ```bash
     env -u VIRTUAL_ENV -u POETRY_ACTIVE poetry install --with dev -E serve -E sdxl
-    .venv/bin/imagewright serve --backend sdxl --port 8093
-    .venv/bin/imagewright generate "a lighthouse" --endpoint http://127.0.0.1:8093 -o /tmp/iw-sdxl.png
+    .venv/bin/imagewright serve --backend sdxl --port 8094
+    .venv/bin/imagewright generate "a lighthouse" --endpoint http://127.0.0.1:8094 -o /tmp/iw-sdxl.png
     ```
 
     The first run downloads about 7 GB.
+
+    Then run the Qwen server once. It needs `sd-cli` and its weights; see
+    `docs/servers.md`:
+
+    ```bash
+    .venv/bin/imagewright serve --backend qwen
+    .venv/bin/imagewright generate "a sign reading GROW" --endpoint http://127.0.0.1:8093 -o /tmp/iw-qwen.png
+    ```
 
 11. Restore the test environment, so later runs prove the extras-free
     install:

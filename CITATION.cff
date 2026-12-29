@@ -7,19 +7,20 @@ abstract: >
   /v1/images/generations. It provides a Python client and command line that
   choose a backend in a fixed order (a named or configured server, a local
   server found by discovery, or FLUX.2 Klein loaded in process), an OpenAI
-  backend, local servers for FLUX.2 Klein (mflux, Apple Silicon) and
-  SDXL-Lightning (diffusers, CUDA, MPS or CPU) that answer the contract, and
-  an MCP server whose tool returns a generated image under the client's size
-  limit. It depends on no knowledge graph package.
+  backend, local servers for FLUX.2 Klein (mflux, Apple Silicon),
+  SDXL-Lightning (diffusers, CUDA, MPS or CPU) and Qwen-Image 2.1
+  (stable-diffusion.cpp, research or evaluation only) that answer the
+  contract, and an MCP server whose tool returns a generated image under the
+  client's size limit. It depends on no knowledge graph package.
 authors:
   - family-names: Suchanek
     given-names: "Eric G., PhD"
     orcid: "https://orcid.org/0009-0009-0891-1507"
     email: suchanek@flux-frontiers.com
     affiliation: "Flux-Frontiers"
-version: "0.2.0"
+version: "0.3.0"
 doi: "10.5281/zenodo.24450350"
-date-released: "2026-11-23"
+date-released: "2026-12-29"
 license-url: "https://www.elastic.co/licensing/elastic-license"
 repository-code: "https://github.com/Flux-Frontiers/imagewright"
 url: "https://github.com/Flux-Frontiers/imagewright"

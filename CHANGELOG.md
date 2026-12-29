@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
 ### Added
 
 - **A Qwen server.** `imagewright serve --backend qwen` answers the contract
@@ -18,6 +20,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   run, so an idle server holds no model in memory. The weights are licensed for
   research or evaluation only, so discovery never picks this server: name it
   with `--endpoint`. `imagewright service install --backend qwen` works too.
+
+### Changed
+
+- **A light banner.** The README shows a paper-colored banner in GitHub's light
+  mode and keeps the dark one in dark mode.
+
+- **Lock refreshed** onto the latest releases, among them mflux 0.25.0, mlx
+  0.32.5, torch 2.16.0, diffusers 0.44.0, transformers 5.24.1, httpx 0.29.0,
+  fastapi 0.170.3, uvicorn 0.58.0 and openai 3.76.1. No floor changed.
 
 ## [0.2.0] - 2026-11-23
 

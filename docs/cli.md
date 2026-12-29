@@ -109,7 +109,7 @@ imagewright --version
 ```
 
 ```text
-imagewright, version 0.2.0
+imagewright, version 0.3.0
 ```
 
 ## imagewright-mcp
