@@ -112,6 +112,7 @@ def test_qwen_plist_carries_the_program_and_weight_locations(
     sd_cli.touch(mode=0o755)
     monkeypatch.setenv("QWEN_SD_CLI", str(sd_cli))
     monkeypatch.setenv("HF_HOME", str(tmp_path / "hf"))
+    monkeypatch.setenv("QWEN_MODEL", "uncensored")
     spec = _spec(tmp_path, backend="qwen", port=8093)
     plist = svc.build_plist(spec)
     env = plist["EnvironmentVariables"]
@@ -120,7 +121,7 @@ def test_qwen_plist_carries_the_program_and_weight_locations(
     assert env["QWEN_SERVER_PORT"] == "8093"
     assert env["QWEN_SD_CLI"] == str(sd_cli)
     assert env["HF_HOME"] == str(tmp_path / "hf")
-    assert "QWEN_MODEL" not in env
+    assert env["QWEN_MODEL"] == "uncensored"
     assert spec.log_path.name == "imagewright-qwen.log"
 
 

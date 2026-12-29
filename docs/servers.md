@@ -150,16 +150,15 @@ can render legible text in a picture.
 1. Get `sd-cli` from the
    [stable-diffusion.cpp releases](https://github.com/leejet/stable-diffusion.cpp/releases).
    Put it on the `PATH`, or set `QWEN_SD_CLI` to its path.
-2. Download the weights, about 18.4 GB, into the Hugging Face cache. The server
+2. Download the weights, about 18 GB, into the Hugging Face cache. The server
    never downloads them itself.
 
     ```bash
-    hf download chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized \
-        omni_v0.2/qwen-image-2.1-omni-v0.2-Q8_0.gguf \
-        omni_v0.2/chatrlabs-omni-turbo-v0.2-4step-fp32.safetensors \
-        omni_v0.2/chatrlabs-omni-turbo-v0.2-8step-fp32.safetensors
+    hf download leejet/Qwen-Image-2.1-GGUF qwen_image_2.1-Q8_0.gguf
+    hf download Comfy-Org/Qwen-Image-2.1 \
+        loras/qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors \
+        vae/qwen_image_2.1_vae_bf16.safetensors
     hf download Qwen/Qwen3-VL-8B-Instruct-GGUF Qwen3VL-8B-Instruct-Q8_0.gguf
-    hf download Comfy-Org/Qwen-Image-2.1 vae/qwen_image_2.1_vae_bf16.safetensors
     ```
 
 3. Start the server and name it when you render:
@@ -167,34 +166,46 @@ can render legible text in a picture.
     ```bash
     pip install "imagewright[serve]"
     imagewright serve --backend qwen
-    imagewright generate "a tin robot, sign reading GROW" --steps 8 --endpoint http://127.0.0.1:8093
+    imagewright generate "a tin robot, sign reading GROW" --endpoint http://127.0.0.1:8093
     ```
 
 Discovery never picks this server, because of its license. Pass `--endpoint` or
 set `IMAGE_ENDPOINT=http://127.0.0.1:8093`.
 
-The default model is a third-party version of Qwen-Image 2.1 that its publisher
-describes as uncensored: do not expect it to refuse a prompt. To run another
-Qwen-Image 2.1 GGUF, set `QWEN_MODEL` to the file. The Turbo LoRAs were made
-for the default model.
-
 | Variable | Meaning | Default |
 |---|---|---|
 | `QWEN_SD_CLI` | Path to `sd-cli` | `sd-cli` on the `PATH` |
-| `QWEN_MODEL` | Path to another Qwen-Image 2.1 GGUF file | the 8-bit file above |
+| `QWEN_MODEL` | `base`, or `uncensored` for the [uncensored version](#run-the-uncensored-version) | `base` |
 | `HF_HUB_CACHE` | Hugging Face cache that holds the weights | `$HF_HOME/hub`, else `~/.cache/huggingface/hub` |
 | `IMAGE_OUTPUT_DIR` | Where `response_format=filepath` images go | `imagewright_images` in the system temp directory |
 | `QWEN_SERVER_HOST` | Bind address when `--host` is not given | `127.0.0.1` |
 | `QWEN_SERVER_PORT` | Port when `--port` is not given | `8093` |
 
-The Turbo LoRAs are trained for 4 and 8 steps, so the server runs 8 steps when
-a request asks for more than 4, and 4 otherwise. It rounds each side of the
-size to a multiple of 32.
+The Turbo LoRA is trained for 8 steps, so the server always runs 8, whatever
+the request asks. It rounds each side of the size to a multiple of 32.
 
 Every render is its own `sd-cli` run that loads the weights again. An idle
 server therefore holds no model in memory, and even a small picture takes a
-while. On a 64 GB M5 Max, a 1536x1024 picture at 4 steps took 74 seconds, and
-a 768x512 one at 8 steps took 37 to 52 seconds.
+while. On a 64 GB M5 Max, a 1536x1024 picture took 87 seconds and a 768x512 one
+took 21 to 27.
+
+### Run the uncensored version
+
+`QWEN_MODEL=uncensored` runs
+`chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized` v0.2, a third-party
+version of the model under the same research license. Its publisher describes
+it as uncensored, so do not expect it to refuse a prompt. It has Turbo LoRAs
+for 4 and 8 steps: the server runs 8 when a request asks for more than 4, and
+4 otherwise. A 1536x1024 picture in 4 steps took 52 seconds on the same Mac.
+It needs another 9 GB:
+
+```bash
+hf download chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized \
+    omni_v0.2/qwen-image-2.1-omni-v0.2-Q8_0.gguf \
+    omni_v0.2/chatrlabs-omni-turbo-v0.2-4step-fp32.safetensors \
+    omni_v0.2/chatrlabs-omni-turbo-v0.2-8step-fp32.safetensors
+QWEN_MODEL=uncensored imagewright serve --backend qwen
+```
 
 ## Run the server as a service
 
@@ -250,6 +261,6 @@ uvicorn.run(create_app(server), host="127.0.0.1", port=8090)
 ```
 
 `SdxlServer` takes `model`, `base`, `offline` and `output_dir` the same way.
-`QwenServer` takes `sd_cli`, `weights` and `output_dir`. See the
+`QwenServer` takes `sd_cli`, `weights`, `variant` and `output_dir`. See the
 [FLUX server](api/flux_server.md), [SDXL server](api/sdxl_server.md) and
 [Qwen server](api/qwen_server.md) API pages.

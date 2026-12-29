@@ -33,6 +33,9 @@ The Qwen server answers:
 {"status": "ok", "backend": "qwen", "model": "qwen-image-2.1"}
 ```
 
+With `QWEN_MODEL=uncensored`, `model` is `qwen-image-2.1-uncensored`, here and
+on `/v1/models`.
+
 ## GET /v1/models
 
 The one model the server serves, in OpenAI list format. Discovery falls back
@@ -73,9 +76,9 @@ Renders one image. The request body is JSON:
 | `quality` | string or null | null | null | Accepted and ignored |
 
 The Qwen server takes the same fields as FLUX, with `size` defaulting to
-`"1024x1024"` and each side rounded to a multiple of 32. It runs 8 steps when
-`num_inference_steps` is above 4, and 4 otherwise. It ignores
-`negative_prompt`.
+`"1024x1024"` and each side rounded to a multiple of 32. It runs 8 steps
+whatever `num_inference_steps` asks, except that `QWEN_MODEL=uncensored` runs 4
+unless the request asks for more. It ignores `negative_prompt`.
 
 A request with no `prompt` gets a 422 response from FastAPI's validation.
 Fields the server does not know, such as `negative_prompt` on the FLUX

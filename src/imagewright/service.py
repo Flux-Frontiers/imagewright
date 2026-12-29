@@ -133,7 +133,9 @@ def build_plist(spec: ServiceSpec) -> dict:
     if spec.backend == "qwen":
         if sd_cli := find_sd_cli():
             env["QWEN_SD_CLI"] = os.path.abspath(sd_cli)
-        for name in ("QWEN_MODEL", "HF_HOME", "HF_HUB_CACHE"):
+        if os.environ.get("QWEN_MODEL"):
+            env["QWEN_MODEL"] = os.environ["QWEN_MODEL"]
+        for name in ("HF_HOME", "HF_HUB_CACHE"):
             if os.environ.get(name):
                 env[name] = os.path.abspath(os.path.expanduser(os.environ[name]))
     plist = {

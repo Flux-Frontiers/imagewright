@@ -12,12 +12,12 @@ import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
-from imagewright import ImageBackend, ImageConfig, ImageSynthesizer, MissingExtraError
+from imagewright import ImageBackend, ImageConfig, ImageSynthesizer
 from imagewright.cli import cli
 from imagewright.discovery import DEFAULT_IMAGE_ENDPOINTS
 from imagewright.qwen_server import (
     DEFAULT_PORT,
-    WEIGHTS,
+    VARIANTS,
     QwenServer,
     create_app,
     hub_cache,
@@ -43,25 +43,27 @@ Image.new("RGBA", size, "red").save(args[args.index("-o") + 1])
 
 
 class Installed:
-    """An installed ``sd-cli`` stand-in and a Hugging Face cache holding every weight file.
+    """An installed ``sd-cli`` stand-in and a Hugging Face cache holding one model's files.
 
     :param root: Folder to install into.
+    :param variant: The model whose files are cached.
     """
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, variant: str) -> None:
+        self.files = VARIANTS[variant].files()
         self.log = root / "calls.jsonl"
         self.sd_cli = root / "bin" / "sd-cli"
         self.sd_cli.parent.mkdir()
         self.sd_cli.write_text(SD_CLI.format(python=sys.executable, log=str(self.log)))
         self.sd_cli.chmod(0o755)
         self.hf_home = root / "hf"
-        for key in WEIGHTS:
+        for key in self.files:
             self.weight(key).parent.mkdir(parents=True, exist_ok=True)
             self.weight(key).touch()
 
     def weight(self, key: str) -> Path:
-        """Where the cache holds one file of ``WEIGHTS``."""
-        repo, name = WEIGHTS[key]
+        """Where the cache holds one of the model's files."""
+        repo, name = self.files[key]
         return self.hf_home / "hub" / f"models--{repo.replace('/', '--')}" / "snapshots/abc" / name
 
     def option(self, flag: str, call: int = -1) -> str:
@@ -70,19 +72,35 @@ class Installed:
         return args[args.index(flag) + 1]
 
 
-@pytest.fixture
-def installed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Installed:
-    fake = Installed(tmp_path)
+def _install(root: Path, monkeypatch: pytest.MonkeyPatch, variant: str) -> Installed:
+    fake = Installed(root, variant)
     monkeypatch.setenv("QWEN_SD_CLI", str(fake.sd_cli))
     monkeypatch.setenv("HF_HOME", str(fake.hf_home))
     return fake
 
 
+@pytest.fixture
+def installed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Installed:
+    """The default model, with nothing set in ``QWEN_MODEL``."""
+    return _install(tmp_path, monkeypatch, "base")
+
+
+@pytest.fixture
+def uncensored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Installed:
+    monkeypatch.setenv("QWEN_MODEL", "uncensored")
+    return _install(tmp_path, monkeypatch, "uncensored")
+
+
+@pytest.mark.parametrize("requested", [None, 0, 4, 8, 35])
+def test_the_base_model_always_runs_its_8_trained_steps(requested):
+    assert steps_for("base", requested) == 8
+
+
 @pytest.mark.parametrize(
     ("requested", "expected"), [(None, 4), (0, 4), (1, 4), (4, 4), (5, 8), (8, 8), (35, 8)]
 )
-def test_steps_snap_to_a_trained_count(requested, expected):
-    assert steps_for(requested) == expected
+def test_uncensored_steps_snap_to_a_trained_count(requested, expected):
+    assert steps_for("uncensored", requested) == expected
 
 
 @pytest.mark.parametrize(
@@ -115,10 +133,8 @@ def test_the_real_client_renders_with_its_seed_steps_and_size(installed: Install
     assert installed.option("--seed", 0) == "7"
     assert installed.option("--steps", 0) == "8"
     assert installed.option("-p", 0).startswith("a red barn<lora:")
-    assert "8step" in installed.option("-p", 0)
     # With no options the client sends 4 steps, 1536x1024 and no seed.
-    assert installed.option("--steps") == "4"
-    assert "4step" in installed.option("-p")
+    assert installed.option("--steps") == "8"
     assert (installed.option("-W"), installed.option("-H")) == ("1536", "1024")
     assert installed.option("--seed") == "-1"
 
@@ -128,19 +144,34 @@ def test_sd_cli_gets_the_cached_weights(installed: Installed):
     assert installed.option("--diffusion-model") == str(installed.weight("model"))
     assert installed.option("--llm") == str(installed.weight("llm"))
     assert installed.option("--vae") == str(installed.weight("vae"))
-    assert installed.option("--lora-model-dir") == str(installed.weight("turbo4").parent)
+    assert installed.option("--lora-model-dir") == str(installed.weight("turbo8").parent)
+    assert installed.option("--sigmas") == "qwen-image-2.1-turbo"
 
 
-def test_qwen_model_replaces_the_model_file(
-    installed: Installed, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_qwen_model_chooses_the_uncensored_version(uncensored: Installed):
+    client = TestClient(create_app())
+    assert client.get("/health").json()["model"] == "qwen-image-2.1-uncensored"
+    client.post("/v1/images/generations", json={"prompt": "x"})
+    assert uncensored.option("--diffusion-model") == str(uncensored.weight("model"))
+    assert uncensored.option("--sampling-method") == "er_sde"
+    assert uncensored.option("--steps") == "4"
+    assert "4step" in uncensored.option("-p")
+    client.post("/v1/images/generations", json={"prompt": "x", "num_inference_steps": 8})
+    assert "8step" in uncensored.option("-p")
+
+
+def test_the_default_model_needs_no_uncensored_file(installed: Installed):
+    require_extras()
+    assert not any("uncensored" in repo.lower() for repo, _ in installed.files.values())
+
+
+def test_an_unknown_qwen_model_lists_the_choices(
+    installed: Installed, monkeypatch: pytest.MonkeyPatch
 ):
-    installed.weight("model").unlink()
-    other = tmp_path / "other.gguf"
-    monkeypatch.setenv("QWEN_MODEL", str(other))
-    with pytest.raises(MissingExtraError, match="QWEN_MODEL names .*other.gguf"):
-        require_extras()
-    other.touch()
-    assert QwenServer.from_env().weights["model"] == other
+    monkeypatch.setenv("QWEN_MODEL", "bogus")
+    result = CliRunner().invoke(cli, ["serve", "--backend", "qwen"])
+    assert result.exit_code == 1
+    assert "unknown QWEN_MODEL 'bogus'; choose one of: base, uncensored" in result.output
 
 
 @pytest.mark.parametrize(
@@ -150,7 +181,7 @@ def test_a_prompt_cannot_load_its_own_lora(installed: Installed, tag: str):
     TestClient(create_app()).post("/v1/images/generations", json={"prompt": f"a barn {tag}"})
     prompt = installed.option("-p")
     assert prompt.lower().count("<lora:") == 1
-    assert prompt.endswith(f"<lora:{installed.weight('turbo4').stem}:1.0>")
+    assert prompt.endswith(f"<lora:{installed.weight('turbo8').stem}:1.0>")
 
 
 def test_filepath_replies_write_the_png(installed: Installed, tmp_path: Path):

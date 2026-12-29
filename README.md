@@ -41,7 +41,7 @@ On a Mac with Apple Silicon, run FLUX. Anywhere else, run SDXL.
 |---|---|---|
 | **FLUX.2 Klein 4B**, `mlx-community/flux2-klein-4b-4bit`, through mflux on MLX | Apple Silicon (macOS arm64) only | The FLUX server (`imagewright serve`, port 8090) and in-process mode. 4 steps by default. The primary backend |
 | **SDXL-Lightning**, the `ByteDance/SDXL-Lightning` 2-, 4- or 8-step UNet on `stabilityai/stable-diffusion-xl-base-1.0`, through diffusers | CUDA, then MPS, then CPU | The SDXL server (`imagewright serve --backend sdxl`, port 8091). The 4-step UNet by default. The first run downloads about 7 GB. The portable fallback for machines without Apple Silicon |
-| **Qwen-Image 2.1**, the 8-bit GGUF of `chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized` with its 4- and 8-step Turbo LoRAs, through stable-diffusion.cpp | Tested on Apple Silicon | The Qwen server (`imagewright serve --backend qwen`, port 8093). 4 steps by default. Research or evaluation only. You install `sd-cli` and download the weights (about 18.4 GB) |
+| **Qwen-Image 2.1**, the 8-bit `leejet/Qwen-Image-2.1-GGUF` with Qwen's 8-step Turbo LoRA from `Comfy-Org/Qwen-Image-2.1`, through stable-diffusion.cpp | Tested on Apple Silicon | The Qwen server (`imagewright serve --backend qwen`, port 8093). 8 steps. Research or evaluation only. You install `sd-cli` and download the weights (about 18 GB) |
 | **OpenAI `gpt-image-1`** | OpenAI's servers | The `openai` backend, with an API key. The hosted option |
 
 The model licenses are under [License](#license).
@@ -157,7 +157,7 @@ answer, so gutenberg_kg's worker and apps can point at any of them unchanged:
 Each server renders one image at a time. A size that does not parse
 gives 1536x1024 on FLUX and 1024x1024 on SDXL and Qwen. The SDXL server runs
 the step count its Lightning UNet was trained for, whatever the request asks.
-The Qwen server runs 4 steps, or 8 when the request asks for more than 4.
+The Qwen server also runs its trained count: 8 steps.
 
 The Qwen server needs the `sd-cli` program and weights you download yourself,
 and discovery never picks it: name it with `--endpoint`. See
@@ -193,7 +193,7 @@ runs. To run a second one for a test, give it another port, for example
 | `MPS_DTYPE` | SDXL | `float16` (default, with the fp16-fix VAE) or `float32` |
 | `SDXL_SERVER_HOST`, `SDXL_SERVER_PORT` | SDXL | Bind address and port, when `--host` and `--port` are not given |
 | `QWEN_SD_CLI` | Qwen | Path to `sd-cli`. Default: `sd-cli` on the PATH |
-| `QWEN_MODEL` | Qwen | Path to another Qwen-Image 2.1 GGUF file |
+| `QWEN_MODEL` | Qwen | `base` (default) or `uncensored`, a third-party version |
 | `QWEN_SERVER_HOST`, `QWEN_SERVER_PORT` | Qwen | Bind address and port, when `--host` and `--port` are not given |
 | `IMAGE_OUTPUT_DIR` | All | Where `response_format=filepath` images go. Default: `imagewright_images` in the system temp directory |
 

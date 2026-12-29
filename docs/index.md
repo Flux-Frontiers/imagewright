@@ -21,7 +21,7 @@ On a Mac with Apple Silicon, run FLUX. Anywhere else, run SDXL.
 |---|---|---|
 | **FLUX.2 Klein 4B**, `mlx-community/flux2-klein-4b-4bit`, through mflux on MLX | Apple Silicon (macOS arm64) only | The FLUX server (`imagewright serve`, port 8090) and in-process mode. 4 steps by default. The primary backend |
 | **SDXL-Lightning**, the `ByteDance/SDXL-Lightning` 2-, 4- or 8-step UNet on `stabilityai/stable-diffusion-xl-base-1.0`, through diffusers | CUDA, then MPS, then CPU | The SDXL server (`imagewright serve --backend sdxl`, port 8091). The 4-step UNet by default. The first run downloads about 7 GB. The portable fallback for machines without Apple Silicon |
-| **Qwen-Image 2.1**, the 8-bit GGUF of `chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized` with its 4- and 8-step Turbo LoRAs, through stable-diffusion.cpp | Tested on Apple Silicon | The Qwen server (`imagewright serve --backend qwen`, port 8093). 4 steps by default. Research or evaluation only. You install `sd-cli` and download the weights (about 18.4 GB) |
+| **Qwen-Image 2.1**, the 8-bit `leejet/Qwen-Image-2.1-GGUF` with Qwen's 8-step Turbo LoRA from `Comfy-Org/Qwen-Image-2.1`, through stable-diffusion.cpp | Tested on Apple Silicon | The Qwen server (`imagewright serve --backend qwen`, port 8093). 8 steps. Research or evaluation only. You install `sd-cli` and download the weights (about 18 GB) |
 | **OpenAI `gpt-image-1`** | OpenAI's servers | The `openai` backend, with an API key. The hosted option |
 
 The model licenses are under [License](#license). To pick a backend, see
