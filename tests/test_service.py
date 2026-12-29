@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from imagewright import flux_server, sdxl_server
+from imagewright import flux_server, qwen_server, sdxl_server
 from imagewright import service as svc
 from imagewright.cli import cli
 from tests.conftest import ContractServer, closed_port_url
@@ -64,6 +64,7 @@ def test_default_ports_match_the_servers():
     assert svc.DEFAULT_PORTS == {
         "flux": flux_server.DEFAULT_PORT,
         "sdxl": sdxl_server.DEFAULT_PORT,
+        "qwen": qwen_server.DEFAULT_PORT,
     }
 
 
@@ -102,6 +103,26 @@ def test_sdxl_plist_uses_its_own_label_and_variables(tmp_path: Path):
     assert env["SDXL_SERVER_PORT"] == "8091"
     assert "IMAGE_IDLE_UNLOAD_S" not in env
     assert spec.log_path.name == "imagewright-sdxl.log"
+
+
+def test_qwen_plist_carries_the_program_and_weight_locations(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    sd_cli = tmp_path / "sd-cli"
+    sd_cli.touch(mode=0o755)
+    monkeypatch.setenv("QWEN_SD_CLI", str(sd_cli))
+    monkeypatch.setenv("HF_HOME", str(tmp_path / "hf"))
+    monkeypatch.setenv("QWEN_MODEL", "uncensored")
+    spec = _spec(tmp_path, backend="qwen", port=8093)
+    plist = svc.build_plist(spec)
+    env = plist["EnvironmentVariables"]
+    assert plist["Label"] == "local.imagewright-qwen"
+    assert plist["ProgramArguments"][-1] == "qwen"
+    assert env["QWEN_SERVER_PORT"] == "8093"
+    assert env["QWEN_SD_CLI"] == str(sd_cli)
+    assert env["HF_HOME"] == str(tmp_path / "hf")
+    assert env["QWEN_MODEL"] == "uncensored"
+    assert spec.log_path.name == "imagewright-qwen.log"
 
 
 @pytest.mark.parametrize(

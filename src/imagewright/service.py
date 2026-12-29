@@ -26,9 +26,15 @@ from pathlib import Path
 
 import httpx
 
-LABELS = {"flux": "local.imagewright", "sdxl": "local.imagewright-sdxl"}
-ENV_PREFIX = {"flux": "MFLUX_SERVER", "sdxl": "SDXL_SERVER"}
-DEFAULT_PORTS = {"flux": 8090, "sdxl": 8091}
+from imagewright.qwen_server import find_sd_cli
+
+LABELS = {
+    "flux": "local.imagewright",
+    "sdxl": "local.imagewright-sdxl",
+    "qwen": "local.imagewright-qwen",
+}
+ENV_PREFIX = {"flux": "MFLUX_SERVER", "sdxl": "SDXL_SERVER", "qwen": "QWEN_SERVER"}
+DEFAULT_PORTS = {"flux": 8090, "sdxl": 8091, "qwen": 8093}
 DAEMON_DIR = Path("/Library/LaunchDaemons")
 
 Runner = Callable[..., subprocess.CompletedProcess]
@@ -42,7 +48,7 @@ class ServiceError(RuntimeError):
 class ServiceSpec:
     """One launchd service running ``imagewright serve``.
 
-    :param backend: ``flux`` or ``sdxl``.
+    :param backend: ``flux``, ``sdxl`` or ``qwen``.
     :param boot: True for a LaunchDaemon that starts at boot, False for a
         LaunchAgent that starts at login.
     :param user: The account the server runs as.
@@ -81,8 +87,7 @@ class ServiceSpec:
     @property
     def log_path(self) -> Path:
         """The server's log, under the user's ``~/Library/Logs``."""
-        name = "imagewright" if self.backend == "flux" else "imagewright-sdxl"
-        return self.home / "Library" / "Logs" / f"{name}.log"
+        return self.home / "Library" / "Logs" / f"{self.label.removeprefix('local.')}.log"
 
     @property
     def health_url(self) -> str:
@@ -111,7 +116,8 @@ def build_plist(spec: ServiceSpec) -> dict:
     """The launchd property list for ``spec``.
 
     A daemon gets no ``HOME``, and the Hugging Face model cache lives under it,
-    so the list sets ``HOME`` and ``PATH`` itself.
+    so the list sets ``HOME`` and ``PATH`` itself. For Qwen it also carries the
+    installing shell's ``sd-cli`` and weight locations, which launchd would not have.
 
     :param spec: The service.
     """
@@ -124,6 +130,14 @@ def build_plist(spec: ServiceSpec) -> dict:
     }
     if spec.backend == "flux":
         env["IMAGE_IDLE_UNLOAD_S"] = str(spec.idle_unload_s)
+    if spec.backend == "qwen":
+        if sd_cli := find_sd_cli():
+            env["QWEN_SD_CLI"] = os.path.abspath(sd_cli)
+        if os.environ.get("QWEN_MODEL"):
+            env["QWEN_MODEL"] = os.environ["QWEN_MODEL"]
+        for name in ("HF_HOME", "HF_HUB_CACHE"):
+            if os.environ.get(name):
+                env[name] = os.path.abspath(os.path.expanduser(os.environ[name]))
     plist = {
         "Label": spec.label,
         "ProgramArguments": [str(spec.executable), "serve", "--backend", spec.backend],

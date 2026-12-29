@@ -43,7 +43,8 @@ step 3, else `http://localhost:8090`; it never falls through to in-process
 FLUX.
 
 When several servers run on one machine, discovery finds the one on port 8090
-first. To reach a server on any other port, pass `--endpoint` or set
+first. To reach a server on any other port, such as
+the Qwen server on 8093, pass `--endpoint` or set
 `IMAGE_ENDPOINT`.
 
 ## When no backend is available

@@ -87,12 +87,16 @@ def generate(
 def _server_module(backend: str):
     """The server module for ``backend``, imported only when a command needs it.
 
-    :param backend: ``flux`` or ``sdxl``.
+    :param backend: ``flux``, ``sdxl`` or ``qwen``.
     """
     if backend == "flux":
         from imagewright import flux_server  # noqa: PLC0415 - only the server commands need it
 
         return flux_server
+    if backend == "qwen":
+        from imagewright import qwen_server  # noqa: PLC0415 - only the server commands need it
+
+        return qwen_server
     from imagewright import sdxl_server  # noqa: PLC0415 - only the server commands need it
 
     return sdxl_server
@@ -101,37 +105,39 @@ def _server_module(backend: str):
 @cli.command()
 @click.option(
     "--backend",
-    type=click.Choice(["flux", "sdxl"]),
+    type=click.Choice(["flux", "sdxl", "qwen"]),
     default="flux",
     show_default=True,
     help="flux: FLUX.2 Klein through mflux (Apple Silicon). sdxl: SDXL-Lightning "
-    "through diffusers (CUDA, MPS or CPU).",
+    "through diffusers (CUDA, MPS or CPU). qwen: Qwen-Image 2.1 through "
+    "stable-diffusion.cpp (weights licensed for research or evaluation only).",
 )
 @click.option(
     "--host",
-    help="Address to bind. Default: MFLUX_SERVER_HOST (SDXL_SERVER_HOST for sdxl), "
+    help="Address to bind. Default: MFLUX_SERVER_HOST (SDXL_SERVER_HOST for sdxl, "
+    "QWEN_SERVER_HOST for qwen), "
     "else 127.0.0.1. The server has no authentication; bind 0.0.0.0 only on a "
     "network you trust.",
 )
 @click.option(
     "--port",
     type=click.IntRange(0, 65535),
-    help="Port to bind. Default: MFLUX_SERVER_PORT (SDXL_SERVER_PORT for sdxl), "
-    "else 8090 (8091 for sdxl).",
+    help="Port to bind. Default: MFLUX_SERVER_PORT (SDXL_SERVER_PORT for sdxl, "
+    "QWEN_SERVER_PORT for qwen), else 8090 (8091 for sdxl, 8093 for qwen).",
 )
 def serve(backend: str, host: str | None, port: int | None) -> None:
     """Run an image server that answers /v1/images/generations.
 
     The FLUX server needs the serve and flux extras; the SDXL server needs serve
-    and sdxl.
+    and sdxl; the Qwen server needs serve, the sd-cli program and its weights.
 
     \f
-    :param backend: ``flux`` or ``sdxl``.
+    :param backend: ``flux``, ``sdxl`` or ``qwen``.
     :param host: Bind address, or None for the environment or 127.0.0.1.
     :param port: Bind port, or None for the environment or the backend's default.
     """
     server = _server_module(backend)
-    env_prefix = "MFLUX_SERVER" if backend == "flux" else "SDXL_SERVER"
+    env_prefix = {"flux": "MFLUX_SERVER", "sdxl": "SDXL_SERVER", "qwen": "QWEN_SERVER"}[backend]
     try:
         server.require_extras()
     except MissingExtraError as exc:
@@ -157,7 +163,7 @@ def service() -> None:
 
 
 _BACKEND = click.option(
-    "--backend", type=click.Choice(["flux", "sdxl"]), default="flux", show_default=True
+    "--backend", type=click.Choice(["flux", "sdxl", "qwen"]), default="flux", show_default=True
 )
 _BOOT = click.option(
     "--boot",
@@ -169,7 +175,7 @@ _BOOT = click.option(
 def _spec(backend: str, boot: bool, host: str, port: int | None, idle_unload: int):
     """Build the service spec, refusing anything but macOS.
 
-    :param backend: ``flux`` or ``sdxl``.
+    :param backend: ``flux``, ``sdxl`` or ``qwen``.
     :param boot: True for a boot service.
     :param host: Bind address.
     :param port: Bind port, or None for the backend's default.
@@ -201,7 +207,11 @@ def _spec(backend: str, boot: bool, host: str, port: int | None, idle_unload: in
     show_default=True,
     help="Address to bind. 0.0.0.0 serves the LAN; the server has no authentication.",
 )
-@click.option("--port", type=click.IntRange(1, 65535), help="Port. Default 8090 (8091 for sdxl).")
+@click.option(
+    "--port",
+    type=click.IntRange(1, 65535),
+    help="Port. Default 8090 (8091 for sdxl, 8093 for qwen).",
+)
 @click.option(
     "--idle-unload",
     type=click.IntRange(0),
@@ -217,7 +227,7 @@ def service_install(
     """Install the server as a launchd service, start it and wait for /health.
 
     \f
-    :param backend: ``flux`` or ``sdxl``.
+    :param backend: ``flux``, ``sdxl`` or ``qwen``.
     :param boot: True for a LaunchDaemon, False for a LaunchAgent.
     :param host: Bind address.
     :param port: Bind port, or None for the backend's default.
@@ -254,7 +264,7 @@ def service_uninstall(backend: str, boot: bool) -> None:
     """Stop the launchd service and remove its property list.
 
     \f
-    :param backend: ``flux`` or ``sdxl``.
+    :param backend: ``flux``, ``sdxl`` or ``qwen``.
     :param boot: True for the LaunchDaemon, False for the LaunchAgent.
     """
     from imagewright import service as svc  # noqa: PLC0415 - macOS only
