@@ -68,5 +68,6 @@ nav:
       - Discovery and backend selection: api/discovery.md
       - FLUX server: api/flux_server.md
       - SDXL server: api/sdxl_server.md
+      - Qwen server: api/qwen_server.md
       - MCP image helper: api/mcp_image.md
       - launchd service: api/service.md

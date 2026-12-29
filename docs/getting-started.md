@@ -28,6 +28,7 @@ pip install "imagewright[flux]"        # FLUX.2 Klein in process (Apple Silicon)
 pip install "imagewright[openai]"      # OpenAI gpt-image-1
 pip install "imagewright[serve,flux]"  # the FLUX server
 pip install "imagewright[serve,sdxl]"  # the SDXL-Lightning server
+pip install "imagewright[serve]"       # the Qwen server; see "Run an image server"
 pip install "imagewright[mcp]"         # the imagewright-mcp server
 ```
 

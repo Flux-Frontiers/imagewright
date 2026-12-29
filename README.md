@@ -41,6 +41,7 @@ On a Mac with Apple Silicon, run FLUX. Anywhere else, run SDXL.
 |---|---|---|
 | **FLUX.2 Klein 4B**, `mlx-community/flux2-klein-4b-4bit`, through mflux on MLX | Apple Silicon (macOS arm64) only | The FLUX server (`imagewright serve`, port 8090) and in-process mode. 4 steps by default. The primary backend |
 | **SDXL-Lightning**, the `ByteDance/SDXL-Lightning` 2-, 4- or 8-step UNet on `stabilityai/stable-diffusion-xl-base-1.0`, through diffusers | CUDA, then MPS, then CPU | The SDXL server (`imagewright serve --backend sdxl`, port 8091). The 4-step UNet by default. The first run downloads about 7 GB. The portable fallback for machines without Apple Silicon |
+| **Qwen-Image 2.1**, the 8-bit GGUF of `chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized` with its 4- and 8-step Turbo LoRAs, through stable-diffusion.cpp | Tested on Apple Silicon | The Qwen server (`imagewright serve --backend qwen`, port 8093). 4 steps by default. Research or evaluation only. You install `sd-cli` and download the weights (about 18.4 GB) |
 | **OpenAI `gpt-image-1`** | OpenAI's servers | The `openai` backend, with an API key. The hosted option |
 
 The model licenses are under [License](#license).
@@ -84,7 +85,7 @@ pip install "imagewright[mcp]"         # + the imagewright-mcp server
 |---|---|---|
 | `flux` | mflux | FLUX.2 Klein in process, and the FLUX server |
 | `openai` | openai | The OpenAI backend |
-| `serve` | fastapi, uvicorn, pydantic | Either server |
+| `serve` | fastapi, uvicorn, pydantic | Any server; the Qwen server needs no other extra |
 | `sdxl` | torch, diffusers, transformers, accelerate, safetensors, huggingface_hub | The SDXL server |
 | `mcp` | mcp | `imagewright-mcp` and `as_mcp_image()` |
 
@@ -141,10 +142,11 @@ A model loads in process only at step 4, or when `mflux-local` is named.
 ```bash
 imagewright serve                    # FLUX.2 Klein on 127.0.0.1:8090
 imagewright serve --backend sdxl     # SDXL-Lightning on 127.0.0.1:8091
+imagewright serve --backend qwen     # Qwen-Image 2.1 on 127.0.0.1:8093
 ```
 
-Both servers answer the same contract, the one gutenberg_kg's image servers
-answer, so gutenberg_kg's worker and apps can point at either one unchanged:
+The servers all answer the same contract, the one gutenberg_kg's image servers
+answer, so gutenberg_kg's worker and apps can point at any of them unchanged:
 
 | Route | Answers |
 |---|---|
@@ -153,14 +155,19 @@ answer, so gutenberg_kg's worker and apps can point at either one unchanged:
 | `POST /v1/images/generations` | `prompt` (required), `size` (`WIDTHxHEIGHT`), `seed`, `num_inference_steps`, `response_format`; the SDXL server also takes `negative_prompt`. Returns `{"created": ..., "data": [{"b64_json": ...}]}`, or `{"filepath": ...}` for `response_format=filepath` |
 
 Each server renders one image at a time. A size that does not parse
-gives 1536x1024 on FLUX and 1024x1024 on SDXL. The SDXL server runs the
-step count its Lightning UNet was trained for, whatever the request asks.
+gives 1536x1024 on FLUX and 1024x1024 on SDXL and Qwen. The SDXL server runs
+the step count its Lightning UNet was trained for, whatever the request asks.
+The Qwen server runs 4 steps, or 8 when the request asks for more than 4.
+
+The Qwen server needs the `sd-cli` program and weights you download yourself,
+and discovery never picks it: name it with `--endpoint`. See
+[Set up the Qwen server](https://flux-frontiers.github.io/imagewright/servers/#set-up-the-qwen-server).
 
 | Option | Meaning |
 |---|---|
-| `--backend flux\|sdxl` | Which server. Default: `flux` |
-| `--host HOST` | Address to bind. Default: `MFLUX_SERVER_HOST` (`SDXL_SERVER_HOST` for sdxl), else `127.0.0.1` |
-| `--port PORT` | Port to bind. Default: `MFLUX_SERVER_PORT` (`SDXL_SERVER_PORT` for sdxl), else 8090 (8091 for sdxl) |
+| `--backend flux\|sdxl\|qwen` | Which server. Default: `flux` |
+| `--host HOST` | Address to bind. Default: `MFLUX_SERVER_HOST` (`SDXL_SERVER_HOST` for sdxl, `QWEN_SERVER_HOST` for qwen), else `127.0.0.1` |
+| `--port PORT` | Port to bind. Default: `MFLUX_SERVER_PORT` (`SDXL_SERVER_PORT` for sdxl, `QWEN_SERVER_PORT` for qwen), else 8090 (8091 for sdxl, 8093 for qwen) |
 
 The servers have no authentication, so they bind `127.0.0.1` by default.
 gutenberg_kg's servers bound `0.0.0.0`; pass `--host 0.0.0.0` to share a
@@ -185,7 +192,10 @@ runs. To run a second one for a test, give it another port, for example
 | `SDXL_OFFLINE` | SDXL | `1` never contacts Hugging Face; the weights must be cached. Default: download them on first run (about 7 GB) |
 | `MPS_DTYPE` | SDXL | `float16` (default, with the fp16-fix VAE) or `float32` |
 | `SDXL_SERVER_HOST`, `SDXL_SERVER_PORT` | SDXL | Bind address and port, when `--host` and `--port` are not given |
-| `IMAGE_OUTPUT_DIR` | Both | Where `response_format=filepath` images go. Default: `imagewright_images` in the system temp directory |
+| `QWEN_SD_CLI` | Qwen | Path to `sd-cli`. Default: `sd-cli` on the PATH |
+| `QWEN_MODEL` | Qwen | Path to another Qwen-Image 2.1 GGUF file |
+| `QWEN_SERVER_HOST`, `QWEN_SERVER_PORT` | Qwen | Bind address and port, when `--host` and `--port` are not given |
+| `IMAGE_OUTPUT_DIR` | All | Where `response_format=filepath` images go. Default: `imagewright_images` in the system temp directory |
 
 The SDXL server builds its pipeline before it opens its port.
 
@@ -292,7 +302,11 @@ To confirm the install, run the command line:
 
 The models are downloaded at run time and carry their own licenses.
 FLUX.2 Klein 4B is Apache-2.0 and SDXL is OpenRAIL++. FLUX.2 Klein 9B is
-licensed for non-commercial use only.
+licensed for non-commercial use only. Qwen-Image 2.1, and the version of it the Qwen server
+runs, are under the
+[Qwen Research License](https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE):
+research or evaluation only, unless Qwen gives you a commercial license.
+Built with Qwen.
 
 ## Citation
 

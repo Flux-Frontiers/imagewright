@@ -1,8 +1,9 @@
 # Run an image server
 
 `imagewright serve` runs an HTTP server that answers
-[the HTTP contract](http-contract.md). A server keeps its model loaded between
-requests, so only the first render pays for the load. Any client of the
+[the HTTP contract](http-contract.md). The FLUX and SDXL servers keep their
+model loaded between requests, so only the first render pays for the load; the
+Qwen server loads its model for every render. Any client of the
 contract can use it: `imagewright generate`, `ImageSynthesizer`,
 `imagewright-mcp`, or gutenberg_kg's worker and apps.
 
@@ -10,6 +11,7 @@ contract can use it: `imagewright generate`, `ImageSynthesizer`,
 |---|---|---|---|---|
 | `flux` (default) | FLUX.2 Klein through mflux | Apple Silicon | `serve,flux` | 8090 |
 | `sdxl` | SDXL-Lightning through diffusers | CUDA, MPS or CPU | `serve,sdxl` | 8091 |
+| `qwen` | Qwen-Image 2.1 through stable-diffusion.cpp. Research or evaluation only | Tested on Apple Silicon | `serve`, plus `sd-cli` and its weights | 8093 |
 
 ## Start a server
 
@@ -22,6 +24,9 @@ imagewright serve                    # FLUX.2 Klein on 127.0.0.1:8090
 pip install "imagewright[serve,sdxl]"
 imagewright serve --backend sdxl     # SDXL-Lightning on 127.0.0.1:8091
 ```
+
+The Qwen server needs a program and weights first; see
+[Set up the Qwen server](#set-up-the-qwen-server).
 
 Without the extras, the command exits with status 1 and names the
 `pip install` command:
@@ -43,8 +48,8 @@ first to finish.
 
 | Option | Default |
 |---|---|
-| `--host HOST` | `MFLUX_SERVER_HOST` (`SDXL_SERVER_HOST` for `sdxl`), else `127.0.0.1` |
-| `--port PORT` | `MFLUX_SERVER_PORT` (`SDXL_SERVER_PORT` for `sdxl`), else `8090` (`8091` for `sdxl`) |
+| `--host HOST` | `MFLUX_SERVER_HOST` (`SDXL_SERVER_HOST` for `sdxl`, `QWEN_SERVER_HOST` for `qwen`), else `127.0.0.1` |
+| `--port PORT` | `MFLUX_SERVER_PORT` (`SDXL_SERVER_PORT` for `sdxl`, `QWEN_SERVER_PORT` for `qwen`), else `8090` (`8091` for `sdxl`, `8093` for `qwen`) |
 
 The servers have no authentication: anyone who can reach the port can render
 images and fill the output directory. So they bind `127.0.0.1` by default, and
@@ -130,6 +135,67 @@ black images in float16.
 A Lightning UNet is distilled for a fixed step count, so the server runs 2, 4
 or 8 steps for the variant `SDXL_MODEL` names, whatever the request asks.
 
+## Set up the Qwen server
+
+!!! warning "Research or evaluation only"
+    The weights are under the
+    [Qwen Research License](https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE).
+    Commercial use needs a separate license from Qwen. For anything you sell,
+    use another backend.
+
+The Qwen server runs Qwen-Image 2.1 through `sd-cli`, the command-line program
+of [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp). It
+can render legible text in a picture.
+
+1. Get `sd-cli` from the
+   [stable-diffusion.cpp releases](https://github.com/leejet/stable-diffusion.cpp/releases).
+   Put it on the `PATH`, or set `QWEN_SD_CLI` to its path.
+2. Download the weights, about 18.4 GB, into the Hugging Face cache. The server
+   never downloads them itself.
+
+    ```bash
+    hf download chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized \
+        omni_v0.2/qwen-image-2.1-omni-v0.2-Q8_0.gguf \
+        omni_v0.2/chatrlabs-omni-turbo-v0.2-4step-fp32.safetensors \
+        omni_v0.2/chatrlabs-omni-turbo-v0.2-8step-fp32.safetensors
+    hf download Qwen/Qwen3-VL-8B-Instruct-GGUF Qwen3VL-8B-Instruct-Q8_0.gguf
+    hf download Comfy-Org/Qwen-Image-2.1 vae/qwen_image_2.1_vae_bf16.safetensors
+    ```
+
+3. Start the server and name it when you render:
+
+    ```bash
+    pip install "imagewright[serve]"
+    imagewright serve --backend qwen
+    imagewright generate "a tin robot, sign reading GROW" --steps 8 --endpoint http://127.0.0.1:8093
+    ```
+
+Discovery never picks this server, because of its license. Pass `--endpoint` or
+set `IMAGE_ENDPOINT=http://127.0.0.1:8093`.
+
+The default model is a third-party version of Qwen-Image 2.1 that its publisher
+describes as uncensored: do not expect it to refuse a prompt. To run another
+Qwen-Image 2.1 GGUF, set `QWEN_MODEL` to the file. The Turbo LoRAs were made
+for the default model.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `QWEN_SD_CLI` | Path to `sd-cli` | `sd-cli` on the `PATH` |
+| `QWEN_MODEL` | Path to another Qwen-Image 2.1 GGUF file | the 8-bit file above |
+| `HF_HUB_CACHE` | Hugging Face cache that holds the weights | `$HF_HOME/hub`, else `~/.cache/huggingface/hub` |
+| `IMAGE_OUTPUT_DIR` | Where `response_format=filepath` images go | `imagewright_images` in the system temp directory |
+| `QWEN_SERVER_HOST` | Bind address when `--host` is not given | `127.0.0.1` |
+| `QWEN_SERVER_PORT` | Port when `--port` is not given | `8093` |
+
+The Turbo LoRAs are trained for 4 and 8 steps, so the server runs 8 steps when
+a request asks for more than 4, and 4 otherwise. It rounds each side of the
+size to a multiple of 32.
+
+Every render is its own `sd-cli` run that loads the weights again. An idle
+server therefore holds no model in memory, and even a small picture takes a
+while. On a 64 GB M5 Max, a 1536x1024 picture at 4 steps took 74 seconds, and
+a 768x512 one at 8 steps took 37 to 52 seconds.
+
 ## Run the server as a service
 
 On macOS, `imagewright service install` hands the server to launchd, which
@@ -152,7 +218,11 @@ Give `sudo` the full path to the venv's `imagewright`, because `sudo` does not
 keep your `PATH`. The daemon runs as the user who ran `sudo`, sets `HOME` to
 that user's home (launchd gives a daemon none, and the model cache lives under
 it) and logs to `~/Library/Logs/imagewright.log`. The labels are
-`local.imagewright` and `local.imagewright-sdxl`.
+`local.imagewright`, `local.imagewright-sdxl` and `local.imagewright-qwen`.
+
+A Qwen service keeps the `QWEN_SD_CLI`, `QWEN_MODEL`, `HF_HOME` and
+`HF_HUB_CACHE` settings of the shell that installs it. `sudo` drops those, so
+for a boot service put them after `sudo`, before the `imagewright` path.
 
 The command refuses to install while another server answers on the port.
 gutenberg_kg's older LaunchAgent, `local.gutenkg-image`, serves on 8090; remove
@@ -180,5 +250,6 @@ uvicorn.run(create_app(server), host="127.0.0.1", port=8090)
 ```
 
 `SdxlServer` takes `model`, `base`, `offline` and `output_dir` the same way.
-See the [FLUX server](api/flux_server.md) and [SDXL server](api/sdxl_server.md)
-API pages.
+`QwenServer` takes `sd_cli`, `weights` and `output_dir`. See the
+[FLUX server](api/flux_server.md), [SDXL server](api/sdxl_server.md) and
+[Qwen server](api/qwen_server.md) API pages.

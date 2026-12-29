@@ -49,6 +49,12 @@ _ENV_VARS = (
     "SDXL_SERVER_HOST",
     "SDXL_SERVER_PORT",
     "MPS_DTYPE",
+    "QWEN_SD_CLI",
+    "QWEN_MODEL",
+    "QWEN_SERVER_HOST",
+    "QWEN_SERVER_PORT",
+    "HF_HOME",
+    "HF_HUB_CACHE",
 )
 
 

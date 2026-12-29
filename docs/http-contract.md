@@ -27,6 +27,12 @@ The SDXL server answers:
 {"status": "ok", "backend": "sdxl-lightning", "model": "sdxl_lightning_4"}
 ```
 
+The Qwen server answers:
+
+```json
+{"status": "ok", "backend": "qwen", "model": "qwen-image-2.1"}
+```
+
 ## GET /v1/models
 
 The one model the server serves, in OpenAI list format. Discovery falls back
@@ -42,6 +48,12 @@ SDXL server:
 
 ```json
 {"object": "list", "data": [{"id": "sdxl_lightning_4", "object": "model", "owned_by": "sdxl-lightning"}]}
+```
+
+Qwen server:
+
+```json
+{"object": "list", "data": [{"id": "qwen-image-2.1", "object": "model", "owned_by": "stable-diffusion.cpp"}]}
 ```
 
 ## POST /v1/images/generations
@@ -60,9 +72,14 @@ Renders one image. The request body is JSON:
 | `n` | integer | `1` | `1` | Accepted and ignored; the server returns one image |
 | `quality` | string or null | null | null | Accepted and ignored |
 
+The Qwen server takes the same fields as FLUX, with `size` defaulting to
+`"1024x1024"` and each side rounded to a multiple of 32. It runs 8 steps when
+`num_inference_steps` is above 4, and 4 otherwise. It ignores
+`negative_prompt`.
+
 A request with no `prompt` gets a 422 response from FastAPI's validation.
 Fields the server does not know, such as `negative_prompt` on the FLUX
-server, are ignored.
+and Qwen servers, are ignored.
 
 ### Response formats
 

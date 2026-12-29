@@ -59,13 +59,14 @@ imagewright serve [OPTIONS]
 ```
 
 Runs an image server that answers `/v1/images/generations`. The FLUX server
-needs the `serve` and `flux` extras; the SDXL server needs `serve` and `sdxl`.
+needs the `serve` and `flux` extras; the SDXL server needs `serve` and `sdxl`;
+the Qwen server needs `serve`, the `sd-cli` program and its weights.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--backend [flux\|sdxl]` | `flux` | `flux`: FLUX.2 Klein through mflux (Apple Silicon). `sdxl`: SDXL-Lightning through diffusers (CUDA, MPS or CPU) |
-| `--host TEXT` | `MFLUX_SERVER_HOST` (`SDXL_SERVER_HOST` for `sdxl`), else `127.0.0.1` | Address to bind |
-| `--port INTEGER` | `MFLUX_SERVER_PORT` (`SDXL_SERVER_PORT` for `sdxl`), else 8090 (8091 for `sdxl`) | Port to bind, 0-65535 |
+| `--backend [flux\|sdxl\|qwen]` | `flux` | `flux`: FLUX.2 Klein through mflux (Apple Silicon). `sdxl`: SDXL-Lightning through diffusers (CUDA, MPS or CPU). `qwen`: Qwen-Image 2.1 through stable-diffusion.cpp (weights licensed for research or evaluation only) |
+| `--host TEXT` | `MFLUX_SERVER_HOST` (`SDXL_SERVER_HOST` for `sdxl`, `QWEN_SERVER_HOST` for `qwen`), else `127.0.0.1` | Address to bind |
+| `--port INTEGER` | `MFLUX_SERVER_PORT` (`SDXL_SERVER_PORT` for `sdxl`, `QWEN_SERVER_PORT` for `qwen`), else 8090 (8091 for `sdxl`, 8093 for `qwen`) | Port to bind, 0-65535 |
 
 The server's environment variables, preload, idle unload and bind address are
 on [Run an image server](servers.md).
@@ -84,17 +85,17 @@ environment as the `imagewright` you run. Installing again replaces it.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--backend [flux\|sdxl]` | `flux` | Which server the service runs |
+| `--backend [flux\|sdxl\|qwen]` | `flux` | Which server the service runs |
 | `--boot` | off | A LaunchDaemon in `/Library/LaunchDaemons` instead of a LaunchAgent |
 | `--host TEXT` | `127.0.0.1` | Address to bind; `0.0.0.0` serves the LAN |
-| `--port INTEGER` | 8090 (8091 for `sdxl`) | Port to bind |
+| `--port INTEGER` | 8090 (8091 for `sdxl`, 8093 for `qwen`) | Port to bind |
 | `--idle-unload SECONDS` | 0 | FLUX unloads its model after this many idle seconds; 0 keeps it |
 | `--dry-run` | off | Print the property list and change nothing |
 
 ## imagewright service uninstall
 
 ```text
-imagewright service uninstall [--backend flux|sdxl] [--boot]
+imagewright service uninstall [--backend flux|sdxl|qwen] [--boot]
 ```
 
 Stops the service and removes its property list. Use `--boot` (and `sudo`) for
